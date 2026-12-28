@@ -11,22 +11,24 @@ jobs:
     steps:
       - name: council responde e gera debate valido
         run: |
-          RESP=$(curl -s -w "\n%{http_code}" -X POST https://the-council-murex.vercel.app/api/council \
-            -H "Content-Type: application/json" \
-            -d '{"question":"CI health check","profile":{}}')
-          CODE=$(echo "$RESP" | tail -1)
-          BODY=$(echo "$RESP" | sed '$d')
-          echo "HTTP $CODE"
-          echo "$BODY" | head -c 300
-          if [ "$CODE" = "429" ]; then
-            echo "rate limited (esperado sob concorrencia — nao falha o job)"
-            exit 0
-          fi
-          if [ "$CODE" != "200" ]; then
-            echo "FALHA: esperado 200, recebeu $CODE"
-            exit 1
-          fi
-          echo "$BODY" | python3 -c "
+          # Cada chamada e uma amostra unica de um LLM nao deterministico: uma
+          # geracao ruim isolada nao significa producao fora do ar. Os criterios
+          # abaixo valem para cada tentativa; so 3 falhas seguidas derrubam o job.
+          # 65s entre tentativas para nao somar na mesma janela de TPM da Groq.
+          check() {
+            RESP=$(curl -s -m 30 -w "\n%{http_code}" -X POST https://the-council-murex.vercel.app/api/council \
+              -H "Content-Type: application/json" \
+              -d '{"question":"CI health check","profile":{}}') || true
+            CODE=$(echo "$RESP" | tail -1)
+            BODY=$(echo "$RESP" | sed '$d')
+            echo "HTTP $CODE"
+            echo "$BODY" | head -c 300
+            echo
+            if [ "$CODE" != "200" ]; then
+              echo "FALHA: esperado 200, recebeu $CODE"
+              return 1
+            fi
+            echo "$BODY" | python3 -c "
           import json, sys
           d = json.load(sys.stdin)
           assert d.get('id'), 'sem id'
@@ -39,6 +41,19 @@ jobs:
           assert d.get('verdict'), 'sem verdict'
           print('OK:', d['id'])
           "
+          }
+
+          for attempt in 1 2 3; do
+            if check; then exit 0; fi
+            if [ "$attempt" = 1 ] && [ "$CODE" = "429" ]; then
+              echo "rate limited (esperado sob concorrencia — nao falha o job)"
+              exit 0
+            fi
+            echo "::warning::tentativa $attempt/3 falhou (HTTP $CODE)"
+            if [ "$attempt" -lt 3 ]; then sleep 65; fi
+          done
+          echo "::error::3 tentativas seguidas falharam"
+          exit 1
 
       - name: frontend responde
         run: |
