@@ -163,8 +163,10 @@ jobs:
 
           if [ -z "$(git log origin/main..HEAD --oneline)" ]; then
             # aider exits 0 even when every model call failed, which kept this
-            # job green for weeks after the model above was shut down.
-            if grep -qE 'litellm\.[A-Za-z]+Error' "$RUNNER_TEMP/aider.log"; then
+            # job green for weeks after the model above was shut down. It prints
+            # "Tokens: ..." only after an answer, so the last outcome decides:
+            # an error recovered by a retry is not a failure.
+            if ! grep -E '^Tokens: |litellm\.[A-Za-z]+Error' "$RUNNER_TEMP/aider.log" | tail -1 | grep -q '^Tokens: '; then
               echo "::error::aider could not get an answer from Groq — see the litellm error above."
               exit 1
             fi
