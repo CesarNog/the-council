@@ -3,6 +3,7 @@ import { makeSessionCookie, verifySessionToken, clearSessionCookie } from "./_se
 
 beforeAll(() => {
   process.env.SESSION_SECRET = "test-secret-only-for-vitest";
+  process.env.NODE_ENV = "test";
 });
 
 function extractToken(cookieHeader) {
@@ -17,11 +18,15 @@ describe("session", () => {
     expect(payload.sub).toBe("google-sub-123");
   });
 
-  it("cookie tem HttpOnly, Secure, SameSite=Lax", () => {
+  it("cookie tem HttpOnly, SameSite=Lax and Secure flag only in production", () => {
     const cookie = makeSessionCookie("x");
     expect(cookie).toContain("HttpOnly");
-    expect(cookie).toContain("Secure");
     expect(cookie).toContain("SameSite=Lax");
+    if (process.env.NODE_ENV === "production") {
+      expect(cookie).toContain("Secure");
+    } else {
+      expect(cookie).not.toContain("Secure");
+    }
   });
 
   it("rejeita token com assinatura adulterada", () => {
@@ -57,3 +62,10 @@ describe("session", () => {
     expect(clearSessionCookie()).toContain("Max-Age=0");
   });
 });
+  it("cookie includes Secure flag in production environment", () => {
+    const originalEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = "production";
+    const cookie = makeSessionCookie("x");
+    expect(cookie).toContain("Secure");
+    process.env.NODE_ENV = originalEnv;
+  });
