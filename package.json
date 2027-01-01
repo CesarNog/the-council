@@ -23,7 +23,7 @@
     "@supabase/supabase-js": "^2.121.0",
     "@upstash/ratelimit": "^2.2.1",
     "@upstash/redis": "^1.41.0",
-    "@vercel/functions": "^3.11.3",
+    "@vercel/functions": "^4.0.8",
     "impeccable": "^4.10.0",
     "jose": "^6.3.1",
     "posthog-js": "^1.467.14",
