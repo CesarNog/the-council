@@ -96,7 +96,7 @@ jobs:
       # aider-chat needs Python <3.13. On the runner's default (3.14 since
       # ubuntu-26.04) pip silently resolves to aider-chat 0.16.0 from 2023,
       # which then fails to build.
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         if: steps.gemini_run.outcome == 'failure'
         with:
           python-version: "3.12"
